@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Live Call & Chat</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top left, #1e293b, #0f172a 55%, #020617);
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      padding: 14px;
+      user-select: none;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .glass {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .status {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(250, 204, 21, 0.15);
+      color: #fde047;
+    }
+
+    .status.online {
+      background: rgba(34, 197, 94, 0.18);
+      color: #4ade80;
+    }
+
+    .id-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 10px 12px;
+      border-radius: 14px;
+    }
+
+    .id-label {
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+
+    .my-id {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #38bdf8;
+      user-select: text;
+    }
+
+    button {
+      border: none;
+      outline: none;
+      cursor: pointer;
+      border-radius: 14px;
+      font-weight: 600;
+      color: #fff;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .btn-copy {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+    }
+
+    .connect-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.3);
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+      user-select: text;
+    }
+
+    input[type="text"]::placeholder {
+      color: #94a3b8;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .btn-chat { background: linear-gradient(135deg, #3b82f6, #2563eb); padding: 12px 8px; font-size: 0.85rem; }
+    .btn-audio { background: linear-gradient(135deg, #10b981, #059669); padding: 12px 8px; font-size: 0.85rem; }
+    .btn-video { background: linear-gradient(135deg, #8b5cf6, #6d28d9); padding: 12px 8px; font-size: 0.85rem; }
+
+    /* Video / Call Area */
+    .call-area {
+      display: none;
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      min-height: 240px;
+    }
+
+    .call-area.active {
+      display: block;
+    }
+
+    #remoteVideo {
+      width: 100%;
+      height: 280px;
+      object-fit: cover;
+      background: #0f172a;
+      display: block;
+    }
+
+    #localVideo {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 92px;
+      height: 126px;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: #1e293b;
+    }
+
+    .call-controls {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      padding: 8px 14px;
+      border-radius: 999px;
+    }
+
+    .ctrl-btn {
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .ctrl-btn.off {
+      background: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .ctrl-btn.end {
+      background: #ef4444;
+    }
+
+    /* Chat Area */
+    .chat-box {
+      display: flex;
+      flex-direction: column;
+      height: 300px;
+    }
+
+    .chat-title {
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+      user-select: text;
+    }
+
+    .msg {
+      max-width: 80%;
+      padding: 9px 13px;
+      border-radius: 16px;
+      font-size: 0.9rem;
+      line-height: 1.35;
+      word-wrap: break-word;
+    }
+
+    .msg.me {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.other {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.12);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg.sys {
+      align-self: center;
+      font-size: 0.75rem;
+      color: #94a3b8;
+      background: transparent;
+      padding: 2px 6px;
+    }
+
+    .chat-input-row {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-send {
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      padding: 0 18px;
+      font-size: 0.9rem;
+    }
+
+    /* Incoming Call Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal.show {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+
+    .modal-card h2 {
+      font-size: 1.15rem;
+      margin-bottom: 6px;
+    }
+
+    .modal-card p {
+      color: #94a3b8;
+      font-size: 0.9rem;
+      margin-bottom: 18px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .modal-actions button {
+      flex: 1;
+      padding: 12px;
+      font-size: 0.95rem;
+    }
+
+    .btn-accept { background: #10b981; }
+    .btn-reject { background: #ef4444; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Card -->
+    <div class="glass">
+      <div class="header">
+        <h1>Live Call & Chat</h1>
+        <span id="statusBadge" class="status">Connecting...</span>
+      </div>
+      <div class="id-row">
+        <div>
+          <div class="id-label">आपकी ID</div>
+          <div id="myId" class="my-id">------</div>
+        </div>
+        <button class="btn-copy" onclick="copyMyId()">Copy ID</button>
+      </div>
+    </div>
+
+    <!-- Connect Controls -->
+    <div class="glass connect-box">
+      <input type="text" id="remoteIdInput" placeholder="दोस्त की 6-अंकों की ID डालें..." inputmode="numeric" />
+      <div class="action-grid">
+        <button class="btn-chat" onclick="connectChat()">💬 Chat</button>
+        <button class="btn-audio" onclick="startCall(false)">📞 Audio</button>
+        <button class="btn-video" onclick="startCall(true)">📹 Video</button>
+      </div>
+    </div>
+
+    <!-- Active Call Area -->
+    <div id="callArea" class="call-area">
+      <video id="remoteVideo" autoplay playsinline></video>
+      <video id="localVideo" autoplay playsinline muted></video>
+      <div class="call-controls">
+        <button id="micBtn" class="ctrl-btn" onclick="toggleMic()">Mic On</button>
+        <button id="camBtn" class="ctrl-btn" onclick="toggleCam()">Cam On</button>
+        <button class="ctrl-btn end" onclick="endCall()">End</button>
+      </div>
+    </div>
+
+    <!-- Chat Area -->
+    <div class="glass chat-box">
+      <div class="chat-title">
+        <span>Live Messages</span>
+        <span id="chatPeerStatus" style="color:#94a3b8; font-size:0.78rem;">Not Connected</span>
+      </div>
+      <div id="messages" class="messages">
+        <div class="msg sys">दोस्त की ID डालकर Chat या Call शुरू करें</div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="msgInput" placeholder="मैसेज लिखें..." onkeypress="if(event.key==='Enter') sendMessage()" />
+        <button class="btn-send" onclick="sendMessage()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Incoming Call Popup -->
+  <div id="incomingModal" class="modal">
+    <div class="glass modal-card">
+      <h2>इनकमिंग कॉल...</h2>
+      <p id="callerText">कोई आपको कॉल कर रहा है</p>
+      <div class="modal-actions">
+        <button class="btn-reject" onclick="rejectCall()">काटें</button>
+        <button class="btn-accept" onclick="acceptCall()">उठाएं</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 6-अंकों की आसान ID बनाना
+    const randomId = Math.floor(100000 + Math.random() * 900000).toString();
+    const peer = new Peer(randomId);
+
+    let dataConn = null;
+    let currentCall = null;
+    let incomingCallObj = null;
+    let localStream = null;
+
+    const statusBadge = document.getElementById('statusBadge');
+    const myIdEl = document.getElementById('myId');
+    const remoteIdInput = document.getElementById('remoteIdInput');
+    const messagesEl = document.getElementById('messages');
+    const chatPeerStatus = document.getElementById('chatPeerStatus');
+    const callArea = document.getElementById('callArea');
+    const localVideo = document.getElementById('localVideo');
+    const remoteVideo = document.getElementById('remoteVideo');
+    const incomingModal = document.getElementById('incomingModal');
+    const callerText = document.getElementById('callerText');
+
+    // PeerJS सर्वर से जुड़ने पर
+    peer.on('open', (id) => {
+      myIdEl.textContent = id;
+      statusBadge.textContent = 'Online';
+      statusBadge.classList.add('online');
+    });
+
+    peer.on('error', (err) => {
+      addMessage('Error: ' + err.type, 'sys');
+    });
+
+    // इनकमिंग चैट कनेक्शन
+    peer.on('connection', (conn) => {
+      setupDataConnection(conn);
+    });
+
+    // इनकमिंग ऑडियो/वीडियो कॉल
+    peer.on('call', (call) => {
+      incomingCallObj = call;
+      callerText.textContent = `ID: ${call.peer} से कॉल आ रहा है`;
+      incomingModal.classList.add('show');
+    });
+
+    function copyMyId() {
+      navigator.clipboard.writeText(myIdEl.textContent);
+      const btn = document.querySelector('.btn-copy');
+      btn.textContent = 'Copied!';
+      setTimeout(() => (btn.textContent = 'Copy ID'), 1500);
+    }
+
+    // चैट कनेक्ट करना
+    function connectChat() {
+      const remoteId = remoteIdInput.value.trim();
+      if (!remoteId) return alert('कृपया दोस्त की ID डालें');
+      const conn = peer.connect(remoteId);
+      setupDataConnection(conn);
+    }
+
+    function setupDataConnection(conn) {
+      dataConn = conn;
+      conn.on('open', () => {
+        chatPeerStatus.textContent = 'Connected: ' + conn.peer;
+        chatPeerStatus.style.color = '#4ade80';
+        addMessage(`ID ${conn.peer} चैट से जुड़ गया`, 'sys');
+      });
+      conn.on('data', (data) => {
+        addMessage(data, 'other');
+      });
+      conn.on('close', () => {
+        chatPeerStatus.textContent = 'Disconnected';
+        chatPeerStatus.style.color = '#f87171';
+        addMessage('चैट कनेक्शन बंद हो गया', 'sys');
+      });
+    }
+
+    function sendMessage() {
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text) return;
+      if (!dataConn || !dataConn.open) {
+        return alert('पहले दोस्त की ID डालकर Chat बटन दबाएं');
+      }
+      dataConn.send(text);
+      addMessage(text, 'me');
+      input.value = '';
+    }
+
+    function addMessage(text, type) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + type;
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // कॉल शुरू करना
+    async function startCall(withVideo) {
+      const remoteId = remoteIdInput.value.trim();
+      if (!remoteId) return alert('कृपया दोस्त की ID डालें');
+
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: withVideo
+        });
+        localVideo.srcObject = localStream;
+        localVideo.style.display = withVideo ? 'block' : 'none';
+        callArea.classList.add('active');
+
+        const call = peer.call(remoteId, localStream);
+        handleCallEvents(call);
+      } catch (err) {
+        alert('माइक या कैमरा की परमिशन नहीं मिली: ' + err.message);
+      }
+    }
+
+    // इनकमिंग कॉल उठाना
+    async function acceptCall() {
+      incomingModal.classList.remove('show');
+      if (!incomingCallObj) return;
+
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: true
+        });
+        localVideo.srcObject = localStream;
+        localVideo.style.display = 'block';
+        callArea.classList.add('active');
+
+        incomingCallObj.answer(localStream);
+        handleCallEvents(incomingCallObj);
+        incomingCallObj = null;
+      } catch (err) {
+        alert('माइक/कैमरा परमिशन एरर: ' + err.message);
+      }
+    }
+
+    function rejectCall() {
+      incomingModal.classList.remove('show');
+      if (incomingCallObj) {
+        incomingCallObj.close();
+        incomingCallObj = null;
+      }
+    }
+
+    function handleCallEvents(call) {
+      currentCall = call;
+      call.on('stream', (remoteStream) => {
+        remoteVideo.srcObject = remoteStream;
+      });
+      call.on('close', () => {
+        endCall();
+      });
+    }
+
+    function toggleMic() {
+      if (!localStream) return;
+      const track = localStream.getAudioTracks()[0];
+      if (!track) return;
+      track.enabled = !track.enabled;
+      const btn = document.getElementById('micBtn');
+      btn.textContent = track.enabled ? 'Mic On' : 'Mic Off';
+      btn.classList.toggle('off', !track.enabled);
+    }
+
+    function toggleCam() {
+      if (!localStream) return;
+      const track = localStream.getVideoTracks()[0];
+      if (!track) return;
+      track.enabled = !track.enabled;
+      const btn = document.getElementById('camBtn');
+      btn.textContent = track.enabled ? 'Cam On' : 'Cam Off';
+      btn.classList.toggle('off', !track.enabled);
+    }
+
+    function endCall() {
+      if (currentCall) {
+        currentCall.close();
+        currentCall = null;
+      }
+      if (localStream) {
+        localStream.getTracks().forEach((t) => t.stop());
+        localStream = null;
+      }
+      remoteVideo.srcObject = null;
+      localVideo.srcObject = null;
+      callArea.classList.remove('active');
+    }
+  </script>
+</body>
+</html>
