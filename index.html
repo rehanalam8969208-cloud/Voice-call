@@ -15,15 +15,18 @@
         allowLocalhostAsSecureOrigin: true,
         notifyButton: { enable: false }
       });
-      window.oneSignalReady = true;
-      updateNotificationUI();
+      window.oneSignalInstance = OneSignal;
+      if (typeof updateNotificationUI === "function") updateNotificationUI();
+      if (window.currentUserProfile && window.currentUserProfile.uid) {
+        await OneSignal.login(window.currentUserProfile.uid);
+      }
     });
   </script>
 
   <style>
     :root {
       --bg-dark: #090d16;
-      --card-bg: rgba(20, 27, 45, 0.75);
+      --card-bg: rgba(20, 27, 45, 0.78);
       --glass-border: rgba(255, 255, 255, 0.1);
       --primary: #3b82f6;
       --primary-hover: #2563eb;
@@ -60,7 +63,7 @@
       align-items: center;
       justify-content: space-between;
       padding: 14px 18px;
-      background: rgba(9, 13, 22, 0.85);
+      background: rgba(9, 13, 22, 0.88);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--glass-border);
@@ -105,10 +108,7 @@
       transition: transform 0.15s ease, background 0.2s ease;
     }
 
-    .icon-btn:active {
-      transform: scale(0.93);
-    }
-
+    .icon-btn:active { transform: scale(0.93); }
     .icon-btn.active {
       background: var(--primary);
       border-color: var(--primary);
@@ -124,19 +124,60 @@
       margin: 0 auto;
     }
 
-    .view {
-      display: none;
-      animation: fadeIn 0.2s ease;
-    }
-
-    .view.active {
-      display: block;
-    }
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
 
     @keyframes fadeIn {
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
+    /* Auth Screen */
+    #authScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at top right, #172038, var(--bg-dark) 70%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #authScreen.hidden { display: none; }
+
+    .auth-box {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 22px;
+      padding: 24px 20px;
+    }
+
+    .input-group { margin-bottom: 12px; }
+    .input-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 12px 14px;
+      background: rgba(9, 13, 22, 0.7);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      color: var(--text-main);
+      font-size: 0.95rem;
+      outline: none;
+      user-select: text;
+    }
+
+    .input-group input:focus { border-color: var(--primary); }
 
     /* Search Box */
     .search-box {
@@ -165,11 +206,9 @@
       user-select: text;
     }
 
-    .search-box input:focus {
-      border-color: var(--primary);
-    }
+    .search-box input:focus { border-color: var(--primary); }
 
-    /* Glass Cards */
+    /* Glass Cards & Items */
     .glass-card {
       background: var(--card-bg);
       backdrop-filter: blur(14px);
@@ -180,7 +219,6 @@
       margin-bottom: 14px;
     }
 
-    /* User List Item */
     .user-item {
       display: flex;
       align-items: center;
@@ -194,9 +232,7 @@
       transition: background 0.2s;
     }
 
-    .user-item:active {
-      background: rgba(30, 41, 68, 0.95);
-    }
+    .user-item:active { background: rgba(30, 41, 68, 0.95); }
 
     .user-left {
       display: flex;
@@ -218,16 +254,8 @@
       flex-shrink: 0;
     }
 
-    .user-info h4 {
-      font-size: 1rem;
-      font-weight: 600;
-    }
-
-    .user-info p {
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
+    .user-info h4 { font-size: 1rem; font-weight: 600; }
+    .user-info p { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
 
     /* Buttons */
     .btn {
@@ -245,15 +273,8 @@
       transition: transform 0.15s ease, opacity 0.2s;
     }
 
-    .btn:active {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-    }
-
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
     .btn-danger {
       background: rgba(239, 68, 68, 0.15);
       border-color: rgba(239, 68, 68, 0.4);
@@ -272,15 +293,8 @@
       color: var(--text-muted);
     }
 
-    .status-pill.granted {
-      background: rgba(16, 185, 129, 0.15);
-      color: #6ee7b7;
-    }
-
-    .status-pill.denied {
-      background: rgba(239, 68, 68, 0.15);
-      color: #fca5a5;
-    }
+    .status-pill.granted { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+    .status-pill.denied { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
 
     /* Bottom Navigation */
     nav.bottom-nav {
@@ -291,7 +305,7 @@
       z-index: 50;
       display: flex;
       justify-content: space-around;
-      background: rgba(9, 13, 22, 0.9);
+      background: rgba(9, 13, 22, 0.92);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border-top: 1px solid var(--glass-border);
@@ -312,11 +326,9 @@
       flex: 1;
     }
 
-    .nav-btn.active {
-      color: var(--primary);
-    }
+    .nav-btn.active { color: var(--primary); }
 
-    /* Full Screen Chat Room Overlay */
+    /* Full Screen Chat Room */
     #chatRoom {
       position: fixed;
       inset: 0;
@@ -326,10 +338,7 @@
       flex-direction: column;
     }
 
-    #chatRoom.open {
-      display: flex;
-      animation: slideIn 0.2s ease;
-    }
+    #chatRoom.open { display: flex; animation: slideIn 0.2s ease; }
 
     @keyframes slideIn {
       from { transform: translateX(100%); }
@@ -345,11 +354,7 @@
       border-bottom: 1px solid var(--glass-border);
     }
 
-    .chat-header-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .chat-header-left { display: flex; align-items: center; gap: 10px; }
 
     .messages-area {
       flex: 1;
@@ -428,9 +433,7 @@
       flex-shrink: 0;
     }
 
-    .send-btn:active {
-      transform: scale(0.92);
-    }
+    .send-btn:active { transform: scale(0.92); }
 
     /* Toast */
     #toast {
@@ -448,19 +451,65 @@
       opacity: 0;
       pointer-events: none;
       transition: all 0.25s ease;
-      z-index: 120;
+      z-index: 150;
       white-space: nowrap;
     }
 
-    #toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
 
-  <!-- Top Header -->
+  <!-- AUTHENTICATION SCREEN (LOGIN / SIGNUP) -->
+  <div id="authScreen">
+    <div class="auth-box">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:18px;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+        </svg>
+        <h2 id="authTitle" style="font-size:1.3rem;">Vice Call लॉगिन</h2>
+      </div>
+
+      <form id="authForm" onsubmit="handleAuthSubmit(event)">
+        <div id="signupFields" style="display:none;">
+          <div class="input-group">
+            <label>पूरा नाम (Full Name)</label>
+            <input type="text" id="regName" placeholder="जैसे: Rehan Alam" />
+          </div>
+          <div class="input-group">
+            <label>यूज़रनेम (Unique Username)</label>
+            <input type="text" id="regUsername" placeholder="जैसे: rehan1" />
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label>ईमेल पता (Email)</label>
+          <input type="email" id="authEmail" placeholder="name@example.com" required />
+        </div>
+
+        <div class="input-group" style="margin-bottom:18px;">
+          <label>पासवर्ड (Password)</label>
+          <input type="password" id="authPassword" placeholder="कम से कम 6 अक्षर" required />
+        </div>
+
+        <button type="submit" id="authSubmitBtn" class="btn btn-primary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+            <polyline points="10 17 15 12 10 7"></polyline>
+            <line x1="15" y1="12" x2="3" y2="12"></line>
+          </svg>
+          <span id="authBtnLabel">लॉगिन करें</span>
+        </button>
+      </form>
+
+      <p style="text-align:center; font-size:0.85rem; color:var(--text-muted); margin-top:16px;">
+        <span id="authSwitchText">नया अकाउंट बनाना है?</span>
+        <a href="javascript:void(0)" onclick="toggleAuthMode()" style="color:#60a5fa; font-weight:600; text-decoration:none; margin-left:4px;" id="authSwitchLink">साइनअप करें</a>
+      </p>
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
   <header>
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -470,7 +519,7 @@
     </div>
 
     <div class="header-actions">
-      <span class="user-badge" id="headerUsername">@rehan1</span>
+      <span class="user-badge" id="headerUsername">@user</span>
       <button class="icon-btn" id="topSettingsBtn" onclick="switchTab('settings')" aria-label="Settings">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"></circle>
@@ -492,7 +541,7 @@
       </div>
 
       <div id="usersList">
-        <!-- Users will be rendered dynamically -->
+        <div class="glass-card" style="text-align:center; color:var(--text-muted); font-size:0.9rem;">यूज़र्स लोड हो रहे हैं...</div>
       </div>
     </section>
 
@@ -505,15 +554,15 @@
     <section id="view-settings" class="view">
       <div class="glass-card">
         <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 16px;">
-          <div class="avatar" style="width: 52px; height: 52px; font-size: 1.3rem;">R</div>
+          <div class="avatar" id="profileAvatar" style="width: 52px; height: 52px; font-size: 1.3rem;">U</div>
           <div>
-            <h3 style="font-size: 1.1rem;">Rehan alam</h3>
-            <p style="color: #60a5fa; font-size: 0.85rem;">@rehan1</p>
-            <p style="color: var(--text-muted); font-size: 0.8rem;">rehanbhai8271@gmail.com</p>
+            <h3 id="profileName" style="font-size: 1.1rem;">लोड हो रहा है...</h3>
+            <p id="profileHandle" style="color: #60a5fa; font-size: 0.85rem;">@username</p>
+            <p id="profileEmail" style="color: var(--text-muted); font-size: 0.8rem;">email@example.com</p>
           </div>
         </div>
 
-        <button class="btn btn-danger" onclick="showToast('लॉगआउट किया जा रहा है...')">
+        <button type="button" class="btn btn-danger" onclick="logoutUser()">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
             <polyline points="16 17 21 12 16 7"></polyline>
@@ -573,10 +622,10 @@
             <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
         </button>
-        <div class="avatar" id="chatAvatar" style="width: 38px; height: 38px; font-size: 1rem;">I</div>
+        <div class="avatar" id="chatAvatar" style="width: 38px; height: 38px; font-size: 1rem;">U</div>
         <div>
-          <h4 id="chatUserName" style="font-size: 0.98rem;">Irqan</h4>
-          <p id="chatUserHandle" style="font-size: 0.76rem; color: #6ee7b7;">@irkan1 • ऑनलाइन</p>
+          <h4 id="chatUserName" style="font-size: 0.98rem;">User</h4>
+          <p id="chatUserHandle" style="font-size: 0.76rem; color: #6ee7b7;">@username</p>
         </div>
       </div>
 
@@ -602,160 +651,360 @@
 
   <div id="toast"></div>
 
-  <script>
-    // Sample Contacts Database
-    const contacts = [
-      { id: 'irkan1', name: 'Irqan', username: 'irkan1' },
-      { id: 'sameer07', name: 'Sameer', username: 'sameer07' },
-      { id: 'aman_dev', name: 'Aman', username: 'aman_dev' }
-    ];
+  <!-- FIREBASE + ONESIGNAL REAL-TIME ENGINE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+      createUserWithEmailAndPassword, signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, doc, setDoc, getDoc, collection, query,
+      where, getDocs, addDoc, onSnapshot, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    let activeChatUser = null;
-    let chatHistory = JSON.parse(localStorage.getItem('vice_chats') || '{}');
-    let callHistory = JSON.parse(localStorage.getItem('vice_calls') || '[]');
+    // ⚠️ अपने Firebase Console > Project Settings से apiKey, authDomain और projectId यहाँ पेस्ट करें:
+    const firebaseConfig = {
+      apiKey: "YOUR_FIREBASE_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "640854647117",
+      appId: "1:640854647117:web:79d306daaaf3472a735704"
+    };
 
-    // Render Contacts List
-    function renderUsers(filter = '') {
+    const ONESIGNAL_APP_ID = "88837c12-2d49-45f6-95b3-f7a427e9f262";
+    const ONESIGNAL_REST_KEY = "os_v2_app_rcbxzesnjfc7nfnt66vc52psh2i63f6q44hukcngk42k6i2e6zbdm2w3i5e3ey522x6f5vly75r63d3f4d5c627e6f7g";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let isSignupMode = false;
+    window.currentUserProfile = null;
+    let allUsersList = [];
+    let activeChatPartner = null;
+    let unsubscribeMessages = null;
+
+    // Toast Helper
+    window.showToast = function(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2800);
+    };
+
+    // Toggle Login / Signup
+    window.toggleAuthMode = function() {
+      isSignupMode = !isSignupMode;
+      document.getElementById('signupFields').style.display = isSignupMode ? 'block' : 'none';
+      document.getElementById('authTitle').textContent = isSignupMode ? 'नया अकाउंट बनाएँ' : 'Vice Call लॉगिन';
+      document.getElementById('authBtnLabel').textContent = isSignupMode ? 'साइनअप करें' : 'लॉगिन करें';
+      document.getElementById('authSwitchText').textContent = isSignupMode ? 'पहले से अकाउंट है?' : 'नया अकाउंट बनाना है?';
+      document.getElementById('authSwitchLink').textContent = isSignupMode ? 'लॉगिन करें' : 'साइनअप करें';
+    };
+
+    // Handle Login / Signup Submit
+    window.handleAuthSubmit = async function(e) {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value.trim();
+      const btn = document.getElementById('authSubmitBtn');
+      btn.disabled = true;
+
+      try {
+        if (isSignupMode) {
+          const name = document.getElementById('regName').value.trim();
+          const username = document.getElementById('regUsername').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+          if (!name || !username) {
+            showToast('कृपया नाम और सही यूज़रनेम भरें');
+            btn.disabled = false;
+            return;
+          }
+
+          // Check duplicate username
+          const uQuery = query(collection(db, "users"), where("username", "==", username));
+          const uSnap = await getDocs(uQuery);
+          if (!uSnap.empty) {
+            showToast('यह @username पहले से लिया जा चुका है');
+            btn.disabled = false;
+            return;
+          }
+
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          await setDoc(doc(db, "users", cred.user.uid), {
+            uid: cred.user.uid,
+            name: name,
+            username: username,
+            email: email,
+            createdAt: serverTimestamp()
+          });
+          showToast('अकाउंट बन गया! स्वागत है');
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('लॉगिन सफल!');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('त्रुटि: ' + (err.message || 'लॉगिन विफल रहा'));
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    // Real Firebase Logout
+    window.logoutUser = async function() {
+      try {
+        if (unsubscribeMessages) unsubscribeMessages();
+        if (window.oneSignalInstance) {
+          await window.oneSignalInstance.logout();
+        }
+        await signOut(auth);
+        window.currentUserProfile = null;
+        document.getElementById('authScreen').classList.remove('hidden');
+        switchTab('chats');
+        showToast('सफलतापूर्वक लॉगआउट हो गया');
+      } catch (err) {
+        showToast('लॉगआउट त्रुटि: ' + err.message);
+      }
+    };
+
+    // Listen to Auth State
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        document.getElementById('authScreen').classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('authScreen').classList.add('hidden');
+      const userSnap = await getDoc(doc(db, "users", user.uid));
+      const data = userSnap.exists() ? userSnap.data() : {
+        uid: user.uid,
+        name: user.email.split('@')[0],
+        username: user.email.split('@')[0].toLowerCase(),
+        email: user.email
+      };
+
+      window.currentUserProfile = data;
+      document.getElementById('headerUsername').textContent = '@' + data.username;
+      document.getElementById('profileAvatar').textContent = data.name.charAt(0).toUpperCase();
+      document.getElementById('profileName').textContent = data.name;
+      document.getElementById('profileHandle').textContent = '@' + data.username;
+      document.getElementById('profileEmail').textContent = data.email;
+
+      // Link UID to OneSignal for targeted Push Notifications
+      window.OneSignalDeferred.push(async function(OneSignal) {
+        await OneSignal.login(user.uid);
+      });
+
+      loadAllUsers();
+      loadCallLogs();
+    });
+
+    // Load Real Users from Firestore
+    function loadAllUsers() {
+      onSnapshot(collection(db, "users"), (snapshot) => {
+        allUsersList = [];
+        snapshot.forEach((docSnap) => {
+          const u = docSnap.data();
+          if (window.currentUserProfile && u.uid !== window.currentUserProfile.uid) {
+            allUsersList.push(u);
+          }
+        });
+        renderUsers(document.getElementById('searchInput').value);
+      });
+    }
+
+    window.renderUsers = function(filter = '') {
       const list = document.getElementById('usersList');
-      const cleanQuery = filter.toLowerCase().replace('@', '').trim();
-      const filtered = contacts.filter(u =>
-        u.username.toLowerCase().includes(cleanQuery) ||
-        u.name.toLowerCase().includes(cleanQuery)
+      const q = filter.toLowerCase().replace('@', '').trim();
+      const filtered = allUsersList.filter(u =>
+        u.username.toLowerCase().includes(q) || u.name.toLowerCase().includes(q)
       );
 
       if (filtered.length === 0) {
-        list.innerHTML = `<div class="glass-card" style="text-align:center; color:var(--text-muted); font-size:0.9rem;">कोई यूज़र नहीं मिला</div>`;
+        list.innerHTML = `<div class="glass-card" style="text-align:center; color:var(--text-muted); font-size:0.9rem;">कोई अन्य यूज़र नहीं मिला। दूसरे फोन से नया अकाउंट बनाएँ।</div>`;
         return;
       }
 
-      list.innerHTML = filtered.map(u => {
-        const msgs = chatHistory[u.id] || [];
-        const lastMsg = msgs.length ? msgs[msgs.length - 1].text : '@' + u.username;
-        return `
-          <div class="user-item" onclick="openChat('${u.id}')">
-            <div class="user-left">
-              <div class="avatar">${u.name.charAt(0).toUpperCase()}</div>
-              <div class="user-info">
-                <h4>${u.name}</h4>
-                <p>${lastMsg}</p>
-              </div>
-            </div>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function filterUsers() {
-      renderUsers(document.getElementById('searchInput').value);
-    }
-
-    // Open Chat Screen
-    function openChat(userId) {
-      const user = contacts.find(c => c.id === userId);
-      if (!user) return;
-      activeChatUser = user;
-
-      document.getElementById('chatAvatar').textContent = user.name.charAt(0).toUpperCase();
-      document.getElementById('chatUserName').textContent = user.name;
-      document.getElementById('chatUserHandle').textContent = '@' + user.username + ' • ऑनलाइन';
-
-      if (!chatHistory[user.id]) {
-        chatHistory[user.id] = [
-          { sender: 'them', text: `नमस्ते Rehan! कैसे हो?`, time: '3:30 PM' }
-        ];
-        localStorage.setItem('vice_chats', JSON.stringify(chatHistory));
-      }
-
-      renderMessages();
-      document.getElementById('chatRoom').classList.add('open');
-    }
-
-    function closeChat() {
-      document.getElementById('chatRoom').classList.remove('open');
-      activeChatUser = null;
-      renderUsers(document.getElementById('searchInput').value);
-    }
-
-    function renderMessages() {
-      if (!activeChatUser) return;
-      const area = document.getElementById('messagesArea');
-      const msgs = chatHistory[activeChatUser.id] || [];
-
-      area.innerHTML = msgs.map(m => `
-        <div class="msg-bubble ${m.sender === 'me' ? 'msg-sent' : 'msg-received'}">
-          ${m.text}
-          <span class="msg-time">${m.time}</span>
-        </div>
-      `).join('');
-
-      area.scrollTop = area.scrollHeight;
-    }
-
-    function sendMessage(e) {
-      e.preventDefault();
-      if (!activeChatUser) return;
-      const input = document.getElementById('messageInput');
-      const text = input.value.trim();
-      if (!text) return;
-
-      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      chatHistory[activeChatUser.id].push({ sender: 'me', text, time: now });
-      localStorage.setItem('vice_chats', JSON.stringify(chatHistory));
-      input.value = '';
-      renderMessages();
-    }
-
-    // Start Call & Save to Call Logs
-    function startCall() {
-      if (!activeChatUser) return;
-      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      callHistory.unshift({ name: activeChatUser.name, username: activeChatUser.username, time: now });
-      localStorage.setItem('vice_calls', JSON.stringify(callHistory));
-      showToast(`${activeChatUser.name} को वॉइस कॉल लग रही है...`);
-    }
-
-    function renderCalls() {
-      const container = document.getElementById('callLogsList');
-      if (callHistory.length === 0) {
-        container.innerHTML = `
-          <div class="glass-card" style="text-align: center; padding: 32px 16px;">
-            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 10px;">
-              <path d="M15.05 5A5 5 0 0 1 19 8.95M15.05 1A9 9 0 0 1 23 8.94m-1 7.98v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-            </svg>
-            <h3 style="font-size: 1.05rem; margin-bottom: 6px;">कोई हालिया कॉल नहीं</h3>
-            <p style="font-size: 0.85rem; color: var(--text-muted);">Chats टैब से किसी दोस्त को चुनकर कॉल शुरू करें।</p>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = callHistory.map(c => `
-        <div class="user-item">
+      list.innerHTML = filtered.map(u => `
+        <div class="user-item" onclick="openChat('${u.uid}')">
           <div class="user-left">
-            <div class="avatar">${c.name.charAt(0).toUpperCase()}</div>
+            <div class="avatar">${u.name.charAt(0).toUpperCase()}</div>
             <div class="user-info">
-              <h4>${c.name}</h4>
-              <p>आउटगोइंग कॉल • ${c.time}</p>
+              <h4>${u.name}</h4>
+              <p>@${u.username}</p>
             </div>
           </div>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="23 7 23 1 17 1"></polyline>
-            <line x1="16" y1="8" x2="23" y2="1"></line>
-            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
         </div>
       `).join('');
+    };
+
+    window.filterUsers = function() {
+      renderUsers(document.getElementById('searchInput').value);
+    };
+
+    // Open Real-time Chat Room
+    window.openChat = function(partnerUid) {
+      const partner = allUsersList.find(u => u.uid === partnerUid);
+      if (!partner || !window.currentUserProfile) return;
+      activeChatPartner = partner;
+
+      document.getElementById('chatAvatar').textContent = partner.name.charAt(0).toUpperCase();
+      document.getElementById('chatUserName').textContent = partner.name;
+      document.getElementById('chatUserHandle').textContent = '@' + partner.username;
+      document.getElementById('chatRoom').classList.add('open');
+
+      const chatId = [window.currentUserProfile.uid, partner.uid].sort().join('_');
+      const msgsRef = collection(db, "chats", chatId, "messages");
+      const q = query(msgsRef, orderBy("createdAt", "asc"));
+
+      if (unsubscribeMessages) unsubscribeMessages();
+      unsubscribeMessages = onSnapshot(q, (snap) => {
+        const area = document.getElementById('messagesArea');
+        if (snap.empty) {
+          area.innerHTML = `<p style="text-align:center; color:var(--text-muted); font-size:0.85rem; margin-top:20px;">बातचीत शुरू करने के लिए पहला मैसेज भेजें</p>`;
+          return;
+        }
+        area.innerHTML = snap.docs.map(d => {
+          const m = d.data();
+          const isMe = m.senderId === window.currentUserProfile.uid;
+          return `
+            <div class="msg-bubble ${isMe ? 'msg-sent' : 'msg-received'}">
+              ${m.text}
+              <span class="msg-time">${m.timeLabel || ''}</span>
+            </div>
+          `;
+        }).join('');
+        area.scrollTop = area.scrollHeight;
+      });
+    };
+
+    window.closeChat = function() {
+      document.getElementById('chatRoom').classList.remove('open');
+      if (unsubscribeMessages) unsubscribeMessages();
+      activeChatPartner = null;
+    };
+
+    // Send Message + Trigger Real Push Notification via OneSignal
+    window.sendMessage = async function(e) {
+      e.preventDefault();
+      if (!activeChatPartner || !window.currentUserProfile) return;
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+
+      const chatId = [window.currentUserProfile.uid, activeChatPartner.uid].sort().join('_');
+      const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      await addDoc(collection(db, "chats", chatId, "messages"), {
+        senderId: window.currentUserProfile.uid,
+        text: text,
+        timeLabel: timeLabel,
+        createdAt: serverTimestamp()
+      });
+
+      sendPushNotification(
+        activeChatPartner.uid,
+        `${window.currentUserProfile.name} (@${window.currentUserProfile.username})`,
+        text
+      );
+    };
+
+    // Start Call + Log & Notify
+    window.startCall = async function() {
+      if (!activeChatPartner || !window.currentUserProfile) return;
+      const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      await addDoc(collection(db, "calls"), {
+        callerUid: window.currentUserProfile.uid,
+        callerName: window.currentUserProfile.name,
+        receiverUid: activeChatPartner.uid,
+        receiverName: activeChatPartner.name,
+        timeLabel: timeLabel,
+        createdAt: serverTimestamp()
+      });
+
+      sendPushNotification(
+        activeChatPartner.uid,
+        "इनकमिंग वॉइस कॉल",
+        `${window.currentUserProfile.name} आपको कॉल कर रहे हैं...`
+      );
+      showToast(`${activeChatPartner.name} को कॉल और नोटिफिकेशन भेजा गया`);
+    };
+
+    function loadCallLogs() {
+      if (!window.currentUserProfile) return;
+      const q = query(collection(db, "calls"), orderBy("createdAt", "desc"));
+      onSnapshot(q, (snap) => {
+        const container = document.getElementById('callLogsList');
+        const logs = [];
+        snap.forEach(d => {
+          const c = d.data();
+          if (c.callerUid === window.currentUserProfile.uid || c.receiverUid === window.currentUserProfile.uid) {
+            logs.push(c);
+          }
+        });
+
+        if (logs.length === 0) {
+          container.innerHTML = `
+            <div class="glass-card" style="text-align: center; padding: 32px 16px;">
+              <h3 style="font-size: 1.05rem; margin-bottom: 6px;">कोई हालिया कॉल नहीं</h3>
+              <p style="font-size: 0.85rem; color: var(--text-muted);">Chats टैब से किसी दोस्त को चुनकर कॉल शुरू करें।</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = logs.map(c => {
+          const isOutgoing = c.callerUid === window.currentUserProfile.uid;
+          const otherName = isOutgoing ? c.receiverName : c.callerName;
+          return `
+            <div class="user-item">
+              <div class="user-left">
+                <div class="avatar">${otherName.charAt(0).toUpperCase()}</div>
+                <div class="user-info">
+                  <h4>${otherName}</h4>
+                  <p>${isOutgoing ? 'आउटगोइंग कॉल' : 'इनकमिंग कॉल'} • ${c.timeLabel || ''}</p>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      });
     }
 
-    // Tab Switching Logic
-    function switchTab(tabName) {
+    // OneSignal REST Push Notification Sender
+    async function sendPushNotification(targetUid, title, message) {
+      try {
+        await fetch("https://api.onesignal.com/notifications", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Key ${ONESIGNAL_REST_KEY}`
+          },
+          body: JSON.stringify({
+            app_id: ONESIGNAL_APP_ID,
+            include_aliases: { external_id: [targetUid] },
+            target_channel: "push",
+            headings: { en: title },
+            contents: { en: message }
+          })
+        });
+      } catch (err) {
+        console.error("Push Notification Error:", err);
+      }
+    }
+
+    // Tab Navigation
+    window.switchTab = function(tabName) {
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('topSettingsBtn').classList.remove('active');
-
       document.getElementById('view-' + tabName).classList.add('active');
 
       if (tabName === 'settings') {
@@ -764,18 +1013,11 @@
       } else {
         const navBtn = document.getElementById('nav-' + tabName);
         if (navBtn) navBtn.classList.add('active');
-        if (tabName === 'calls') renderCalls();
       }
-    }
+    };
 
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.classList.add('show');
-      setTimeout(() => t.classList.remove('show'), 2800);
-    }
-
-    function updateNotificationUI() {
+    // Notification UI & Permission
+    window.updateNotificationUI = function() {
       const pill = document.getElementById('notifStatusPill');
       const btnText = document.getElementById('notifBtnText');
       if (!('Notification' in window)) {
@@ -783,7 +1025,6 @@
         pill.className = 'status-pill denied';
         return;
       }
-
       const perm = Notification.permission;
       if (perm === 'granted') {
         pill.textContent = 'नोटिफिकेशन चालू है (Allowed)';
@@ -798,45 +1039,30 @@
         pill.className = 'status-pill';
         btnText.textContent = 'नोटिफिकेशन चालू करें';
       }
-    }
+    };
 
-    async function handleNotificationPermission() {
-      if (!('Notification' in window)) {
-        showToast('ब्राउज़र नोटिफिकेशन सपोर्ट नहीं करता');
-        return;
-      }
-
+    window.handleNotificationPermission = async function() {
+      if (!('Notification' in window)) return;
       try {
-        let permission = Notification.permission;
-        if (permission !== 'granted') {
-          permission = await Notification.requestPermission();
-        }
+        let perm = Notification.permission;
+        if (perm !== 'granted') perm = await Notification.requestPermission();
         updateNotificationUI();
 
-        if (permission === 'granted') {
-          showToast('परमिशन मिल गई! OneSignal से जोड़ा जा रहा है...');
-          window.OneSignalDeferred = window.OneSignalDeferred || [];
-          OneSignalDeferred.push(async function(OneSignal) {
-            try {
-              await OneSignal.User.PushSubscription.optIn();
-              showToast('नोटिफिकेशन सफलतापूर्वक एक्टिवेट हो गया!');
-              updateNotificationUI();
-            } catch (err) {
-              showToast('ब्राउज़र परमिशन ऑन है, पेज रिफ्रेश करें');
+        if (perm === 'granted') {
+          window.OneSignalDeferred.push(async function(OneSignal) {
+            if (window.currentUserProfile) {
+              await OneSignal.login(window.currentUserProfile.uid);
             }
+            await OneSignal.User.PushSubscription.optIn();
+            showToast('पुश नोटिफिकेशन सक्रिय हो गया!');
           });
-        } else if (permission === 'denied') {
-          showToast('क्रोम के ऊपर सेटिंग आइकन से Notification Allow करें');
+        } else {
+          showToast('क्रोम की Site Settings से Notification Allow करें');
         }
-      } catch (error) {
-        showToast('त्रुटि: ' + error.message);
+      } catch (e) {
+        showToast('त्रुटि: ' + e.message);
       }
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      renderUsers();
-      updateNotificationUI();
-    });
+    };
   </script>
 </body>
 </html>
