@@ -274,6 +274,7 @@
     }
 
     .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-danger {
       background: rgba(239, 68, 68, 0.15);
@@ -663,14 +664,15 @@
       where, getDocs, addDoc, onSnapshot, orderBy, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // ⚠️ अपने Firebase Console > Project Settings से apiKey, authDomain और projectId यहाँ पेस्ट करें:
     const firebaseConfig = {
-      apiKey: "YOUR_FIREBASE_API_KEY",
-      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      apiKey: "AIzaSyA0uJGMC5XPhdpGJngPrOa5GeTbjs_xIK4",
+      authDomain: "vice-call.firebaseapp.com",
+      databaseURL: "https://vice-call-default-rtdb.firebaseio.com",
+      projectId: "vice-call",
+      storageBucket: "vice-call.firebasestorage.app",
       messagingSenderId: "640854647117",
-      appId: "1:640854647117:web:79d306daaaf3472a735704"
+      appId: "1:640854647117:web:79d306daaaf3472a735704",
+      measurementId: "G-SXE7NZWZ7N"
     };
 
     const ONESIGNAL_APP_ID = "88837c12-2d49-45f6-95b3-f7a427e9f262";
@@ -722,7 +724,6 @@
             return;
           }
 
-          // Check duplicate username
           const uQuery = query(collection(db, "users"), where("username", "==", username));
           const uSnap = await getDocs(uQuery);
           if (!uSnap.empty) {
@@ -792,7 +793,6 @@
       document.getElementById('profileHandle').textContent = '@' + data.username;
       document.getElementById('profileEmail').textContent = data.email;
 
-      // Link UID to OneSignal for targeted Push Notifications
       window.OneSignalDeferred.push(async function(OneSignal) {
         await OneSignal.login(user.uid);
       });
